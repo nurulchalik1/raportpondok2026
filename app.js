@@ -449,8 +449,16 @@ async function submitSingleSantri(e) {
 
     appState.santri.push(newS);
     if (isSupabaseConnected && supabaseClient) {
-        await supabaseClient.from('nc_santri').upsert(newS, { onConflict: 'nis' });
+        const { error } = await supabaseClient.from('nc_santri').upsert(newS, { onConflict: 'nis' });
+        if (error) {
+            showToast(`Gagal simpan santri ke cloud: ${error.message}`, 'error');
+            return;
+        }
     }
+    closeModal();
+    refreshAllViews();
+    showToast('Santri berhasil ditambahkan & tersimpan ke cloud!');
+}
     closeModal();
     refreshAllViews();
     showToast('Santri berhasil ditambahkan!');
@@ -507,7 +515,11 @@ async function processBulkSantri() {
     });
 
     if (isSupabaseConnected && supabaseClient && toUpsert.length > 0) {
-        await supabaseClient.from('nc_santri').upsert(toUpsert, { onConflict: 'nis' });
+        const { error } = await supabaseClient.from('nc_santri').upsert(toUpsert, { onConflict: 'nis' });
+        if (error) {
+            showToast(`Gagal impor ke cloud: ${error.message}`, 'error');
+            return;
+        }
     }
 
     closeModal();
@@ -605,7 +617,11 @@ async function submitMapel(e) {
     if (g && !g.assigned_mapel.includes(kode)) g.assigned_mapel.push(kode);
 
     if (isSupabaseConnected && supabaseClient) {
-        await supabaseClient.from('nc_mapel').upsert(newM, { onConflict: 'kode' });
+        const { error } = await supabaseClient.from('nc_mapel').upsert(newM, { onConflict: 'kode' });
+        if (error) {
+            showToast(`Gagal simpan mapel ke cloud: ${error.message}`, 'error');
+            return;
+        }
     }
 
     closeModal();
@@ -719,13 +735,16 @@ async function saveGridGrades() {
     });
 
     if (isSupabaseConnected && supabaseClient && toUpsert.length > 0) {
-        await supabaseClient.from('nc_santri').upsert(appState.santri, { onConflict: 'nis' });
-        await supabaseClient.from('nc_mapel').upsert(appState.mapel, { onConflict: 'kode' });
         const { error } = await supabaseClient.from('nc_nilai').upsert(toUpsert, { onConflict: 'id' });
         if (error) {
-            showToast(`Gagal simpan ke cloud: ${error.message}`, 'error');
+            showToast(`Gagal simpan nilai ke cloud: ${error.message}`, 'error');
             return;
         }
+    }
+
+    updateDashboardStats();
+    showToast(`${toUpsert.length} nilai berhasil disimpan ke cloud!`);
+}
     }
 
     updateDashboardStats();
@@ -784,10 +803,16 @@ async function processBulkNilai() {
     });
 
     if (isSupabaseConnected && supabaseClient && toUpsert.length > 0) {
-        await supabaseClient.from('nc_santri').upsert(appState.santri, { onConflict: 'nis' });
-        await supabaseClient.from('nc_mapel').upsert(appState.mapel, { onConflict: 'kode' });
-        await supabaseClient.from('nc_nilai').upsert(toUpsert, { onConflict: 'id' });
+        const { error } = await supabaseClient.from('nc_sikap_absensi').upsert(toUpsert, { onConflict: 'nis' });
+        if (error) {
+            showToast(`Gagal simpan akhlak ke cloud: ${error.message}`, 'error');
+            return;
+        }
     }
+
+    renderRaportPreview();
+    showToast(`Data kehadiran & akhlak ${toUpsert.length} santri berhasil disimpan ke cloud!`);
+}
 
     closeModal();
     refreshAllViews();
@@ -1448,7 +1473,7 @@ async function submitUser(e) {
 
     appState.users.push(newUser);
     if (isSupabaseConnected && supabaseClient) {
-        await supabaseClient.from('nc_users').upsert({
+        const { error } = await supabaseClient.from('nc_users').upsert({
             id: newUser.id,
             name: newUser.name,
             username: newUser.username,
@@ -1457,7 +1482,16 @@ async function submitUser(e) {
             assigned_mapel: newUser.assigned_mapel,
             assigned_kelas: newUser.assigned_kelas
         }, { onConflict: 'id' });
+        if (error) {
+            showToast(`Gagal simpan akun ke cloud: ${error.message}`, 'error');
+            return;
+        }
     }
+
+    closeModal();
+    refreshAllViews();
+    showToast('Akun pengguna berhasil dibuat & tersimpan ke cloud!');
+}
 
     closeModal();
     refreshAllViews();
