@@ -1,5 +1,11 @@
 // =========================================================================
-// 1. HELPER KONVERSI ANGKA ARAB, TERBILANG ARAB (TAFQIT) & PREDIKAT
+// 1. KONFIGURASI SUPABASE OTOMATIS
+// =========================================================================
+const SUPABASE_PROJECT_URL = 'https://dgiklkxvktunuawtvyys.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_cv_hzs_2_0Fag7ksAs9akQ_rgP-VxGW';
+
+// =========================================================================
+// 2. HELPER KONVERSI ANGKA ARAB, TERBILANG ARAB (TAFQIT) & PREDIKAT
 // =========================================================================
 function toArabicDigits(input) {
     if (input === null || input === undefined || input === '') return '';
@@ -88,7 +94,7 @@ function translateKelasToArabic(kelas) {
 }
 
 // =========================================================================
-// 2. STATE DATA & INISIALISASI SUPABASE
+// 3. STATE DATA APLIKASI
 // =========================================================================
 let supabaseClient = null;
 let isSupabaseConnected = false;
@@ -157,7 +163,7 @@ let appState = {
 };
 
 // =========================================================================
-// 3. UI NOTIFIKASI & MODAL
+// 4. UI NOTIFIKASI & MODAL
 // =========================================================================
 function showToast(message, type = 'success') {
     const container = document.getElementById('toast-container');
@@ -197,7 +203,7 @@ function closeModal() {
 }
 
 // =========================================================================
-// 4. AUTENTIKASI & NAVIGASI ROLE
+// 5. AUTENTIKASI & NAVIGASI ROLE
 // =========================================================================
 function quickLogin(username, password) {
     document.getElementById('login-username').value = username;
@@ -331,7 +337,7 @@ function runArabicNumberSimulator() {
 }
 
 // =========================================================================
-// 5. MANAJEMEN DATA SANTRI & INPUT MASSAL
+// 6. MANAJEMEN DATA SANTRI & INPUT MASSAL
 // =========================================================================
 function renderSantriTable() {
     const tbody = document.getElementById('table-santri-body');
@@ -443,7 +449,7 @@ async function submitSingleSantri(e) {
 
     appState.santri.push(newS);
     if (isSupabaseConnected && supabaseClient) {
-        await supabaseClient.from('nc_santri').upsert(newS);
+        await supabaseClient.from('nc_santri').upsert(newS, { onConflict: 'nis' });
     }
     closeModal();
     refreshAllViews();
@@ -501,7 +507,7 @@ async function processBulkSantri() {
     });
 
     if (isSupabaseConnected && supabaseClient && toUpsert.length > 0) {
-        await supabaseClient.from('nc_santri').upsert(toUpsert);
+        await supabaseClient.from('nc_santri').upsert(toUpsert, { onConflict: 'nis' });
     }
 
     closeModal();
@@ -520,7 +526,7 @@ async function deleteSantri(nis) {
 }
 
 // =========================================================================
-// 6. MANAJEMEN MATA PELAJARAN
+// 7. MANAJEMEN MATA PELAJARAN
 // =========================================================================
 function renderMapelTable() {
     const tbody = document.getElementById('table-mapel-body');
@@ -599,7 +605,7 @@ async function submitMapel(e) {
     if (g && !g.assigned_mapel.includes(kode)) g.assigned_mapel.push(kode);
 
     if (isSupabaseConnected && supabaseClient) {
-        await supabaseClient.from('nc_mapel').upsert(newM);
+        await supabaseClient.from('nc_mapel').upsert(newM, { onConflict: 'kode' });
     }
 
     closeModal();
@@ -617,7 +623,7 @@ async function deleteMapel(kode) {
 }
 
 // =========================================================================
-// 7. INPUT NILAI & INPUT MASSAL NILAI
+// 8. INPUT NILAI & INPUT MASSAL NILAI
 // =========================================================================
 function getAllowedMapelForCurrentUser() {
     if (!currentUser) return [];
@@ -713,12 +719,13 @@ async function saveGridGrades() {
     });
 
     if (isSupabaseConnected && supabaseClient && toUpsert.length > 0) {
-        // Pastikan relasi santri dan mapel sudah ada di Supabase untuk menghindari Foreign Key Violation
         await supabaseClient.from('nc_santri').upsert(appState.santri, { onConflict: 'nis' });
         await supabaseClient.from('nc_mapel').upsert(appState.mapel, { onConflict: 'kode' });
-        
-        const { error } = await supabaseClient.from('nc_nilai').upsert(toUpsert);
-        if (error) throw error;
+        const { error } = await supabaseClient.from('nc_nilai').upsert(toUpsert, { onConflict: 'id' });
+        if (error) {
+            showToast(`Gagal simpan ke cloud: ${error.message}`, 'error');
+            return;
+        }
     }
 
     updateDashboardStats();
@@ -777,7 +784,9 @@ async function processBulkNilai() {
     });
 
     if (isSupabaseConnected && supabaseClient && toUpsert.length > 0) {
-        await supabaseClient.from('nc_nilai').upsert(toUpsert);
+        await supabaseClient.from('nc_santri').upsert(appState.santri, { onConflict: 'nis' });
+        await supabaseClient.from('nc_mapel').upsert(appState.mapel, { onConflict: 'kode' });
+        await supabaseClient.from('nc_nilai').upsert(toUpsert, { onConflict: 'id' });
     }
 
     closeModal();
@@ -786,7 +795,7 @@ async function processBulkNilai() {
 }
 
 // =========================================================================
-// 8. KEHADIRAN & AKHLAK SISWA (SET MASSAL & PER SANTRI)
+// 9. KEHADIRAN & AKHLAK SISWA (SET MASSAL & PER SANTRI)
 // =========================================================================
 function renderSikapInputGrid() {
     const tbody = document.getElementById('sikap-input-tbody');
@@ -908,7 +917,8 @@ async function saveGridSikap() {
     });
 
     if (isSupabaseConnected && supabaseClient && toUpsert.length > 0) {
-        await supabaseClient.from('nc_sikap_absensi').upsert(toUpsert);
+        await supabaseClient.from('nc_santri').upsert(appState.santri, { onConflict: 'nis' });
+        await supabaseClient.from('nc_sikap_absensi').upsert(toUpsert, { onConflict: 'nis' });
     }
 
     renderRaportPreview();
@@ -916,7 +926,7 @@ async function saveGridSikap() {
 }
 
 // =========================================================================
-// 9. PRATINJAU, CETAK & DOWNLOAD PDF RAPORT F4 PORTRAIT
+// 10. PRATINJAU, CETAK & DOWNLOAD PDF RAPORT F4 PORTRAIT
 // =========================================================================
 function populateSantriRaportDropdown() {
     const select = document.getElementById('raport-select-santri');
@@ -1193,7 +1203,7 @@ async function downloadRaportPDF() {
 }
 
 // =========================================================================
-// 10. PENGATURAN MADRASAH, LOGO & PEJABAT
+// 11. PENGATURAN MADRASAH, LOGO & PEJABAT
 // =========================================================================
 function renderMadrasahSettingsForm() {
     const set = appState.settings;
@@ -1289,7 +1299,7 @@ function saveMadrasahSettings(e) {
 }
 
 // =========================================================================
-// 11. MANAJEMEN AKUN ADMIN, GURU & WALI KELAS
+// 12. MANAJEMEN AKUN ADMIN, GURU & WALI KELAS
 // =========================================================================
 function renderUsersTable() {
     const tbody = document.getElementById('table-users-body');
@@ -1446,7 +1456,7 @@ async function submitUser(e) {
             role: newUser.role,
             assigned_mapel: newUser.assigned_mapel,
             assigned_kelas: newUser.assigned_kelas
-        });
+        }, { onConflict: 'id' });
     }
 
     closeModal();
@@ -1464,7 +1474,7 @@ async function deleteUser(id) {
 }
 
 // =========================================================================
-// 12. KONEKSI & SINKRONISASI SUPABASE
+// 13. KONEKSI & SINKRONISASI SUPABASE
 // =========================================================================
 async function connectSupabase() {
     const url = document.getElementById('sb-url').value.trim();
@@ -1546,18 +1556,12 @@ function copySqlScript() {
 }
 
 // =========================================================================
-// 13. KONFIGURASI OTOMATIS SUPABASE (MASUKKAN URL & KEY DI BARIS 933-934)
+// 14. INISIALISASI SAAT HALAMAN DIMUAT
 // =========================================================================
-// 13. KONFIGURASI OTOMATIS SUPABASE (TERHUBUNG OTOMATIS)
-// =========================================================================
-const SUPABASE_PROJECT_URL = 'https://dgiklkxvktunuawtvyys.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_cv_hzs_2_0Fag7ksAs9akQ_rgP-VxGW';
-
 window.onload = function() {
     runArabicNumberSimulator();
     refreshAllViews();
 
-    // Otomatis menghubungkan ke Supabase saat halaman dibuka
     if (SUPABASE_PROJECT_URL && SUPABASE_ANON_KEY) {
         const urlInput = document.getElementById('sb-url');
         const keyInput = document.getElementById('sb-key');
