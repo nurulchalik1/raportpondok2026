@@ -930,8 +930,8 @@ function populateSantriRaportDropdown() {
             const j = s.jenjang || (s.kelas.includes('MA') ? 'MA' : 'MTs');
             return j === filterJenjang;
         });
-    }
-
+    } https://dgiklkxvktunuawtvyys.supabase.co
+sb_publishable_cv_hzs_2_0Fag7ksAs9akQ_rgP-VxGW
     if (list.length === 0) {
         select.innerHTML = `<option value="">Tidak ada santri</option>`;
         return;
