@@ -1465,7 +1465,7 @@ async function connectSupabase() {
     const key = document.getElementById('sb-key').value.trim();
 
     if (!url || !key) {
-        showToast('Masukkan Project URL dan Anon Key Supabase!', 'error');
+        showToast('https://dgiklkxvktunuawtvyys.supabase.coL dan sb_publishable_cv_hzs_2_0Fag7ksAs9akQ_rgP-VxGW', 'error');
         return;
     }
 
