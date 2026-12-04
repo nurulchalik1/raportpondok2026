@@ -713,7 +713,12 @@ async function saveGridGrades() {
     });
 
     if (isSupabaseConnected && supabaseClient && toUpsert.length > 0) {
-        await supabaseClient.from('nc_nilai').upsert(toUpsert);
+        // Pastikan relasi santri dan mapel sudah ada di Supabase untuk menghindari Foreign Key Violation
+        await supabaseClient.from('nc_santri').upsert(appState.santri, { onConflict: 'nis' });
+        await supabaseClient.from('nc_mapel').upsert(appState.mapel, { onConflict: 'kode' });
+        
+        const { error } = await supabaseClient.from('nc_nilai').upsert(toUpsert);
+        if (error) throw error;
     }
 
     updateDashboardStats();
@@ -1510,19 +1515,19 @@ async function syncAllToSupabase() {
         return;
     }
     try {
-        const resUsers = await supabaseClient.from('nc_users').upsert(appState.users);
+        const resUsers = await supabaseClient.from('nc_users').upsert(appState.users, { onConflict: 'id' });
         if (resUsers.error) throw resUsers.error;
 
-        const resSantri = await supabaseClient.from('nc_santri').upsert(appState.santri);
+        const resSantri = await supabaseClient.from('nc_santri').upsert(appState.santri, { onConflict: 'nis' });
         if (resSantri.error) throw resSantri.error;
 
-        const resMapel = await supabaseClient.from('nc_mapel').upsert(appState.mapel);
+        const resMapel = await supabaseClient.from('nc_mapel').upsert(appState.mapel, { onConflict: 'kode' });
         if (resMapel.error) throw resMapel.error;
 
-        const resNilai = await supabaseClient.from('nc_nilai').upsert(appState.nilai);
+        const resNilai = await supabaseClient.from('nc_nilai').upsert(appState.nilai, { onConflict: 'id' });
         if (resNilai.error) throw resNilai.error;
 
-        const resSikap = await supabaseClient.from('nc_sikap_absensi').upsert(appState.sikapAbsensi);
+        const resSikap = await supabaseClient.from('nc_sikap_absensi').upsert(appState.sikapAbsensi, { onConflict: 'nis' });
         if (resSikap.error) throw resSikap.error;
 
         showToast('Seluruh data lokal berhasil disinkronkan ke Supabase!');
