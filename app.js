@@ -930,8 +930,8 @@ function populateSantriRaportDropdown() {
             const j = s.jenjang || (s.kelas.includes('MA') ? 'MA' : 'MTs');
             return j === filterJenjang;
         });
-    } https://dgiklkxvktunuawtvyys.supabase.co
-sb_publishable_cv_hzs_2_0Fag7ksAs9akQ_rgP-VxGW
+    }
+
     if (list.length === 0) {
         select.innerHTML = `<option value="">Tidak ada santri</option>`;
         return;
@@ -1439,7 +1439,8 @@ async function submitUser(e) {
             username: newUser.username,
             password: newUser.password,
             role: newUser.role,
-            assigned_mapel: newUser.assigned_mapel
+            assigned_mapel: newUser.assigned_mapel,
+            assigned_kelas: newUser.assigned_kelas
         });
     }
 
@@ -1465,7 +1466,7 @@ async function connectSupabase() {
     const key = document.getElementById('sb-key').value.trim();
 
     if (!url || !key) {
-        showToast('https://dgiklkxvktunuawtvyys.supabase.coL dan sb_publishable_cv_hzs_2_0Fag7ksAs9akQ_rgP-VxGW', 'error');
+        showToast('Masukkan Project URL dan Anon Key Supabase!', 'error');
         return;
     }
 
@@ -1497,8 +1498,9 @@ async function connectSupabase() {
         refreshAllViews();
         showToast('Terhubung ke Supabase & data berhasil dimuat!');
     } catch (err) {
-        console.error(err);
-        showToast('Gagal terhubung ke Supabase. Pastikan tabel sudah dibuat.', 'error');
+        console.error('Supabase Connection Error:', err);
+        const detail = err?.message || err?.error_description || JSON.stringify(err);
+        showToast(`Gagal terhubung: ${detail}`, 'error');
     }
 }
 
@@ -1508,15 +1510,26 @@ async function syncAllToSupabase() {
         return;
     }
     try {
-        await supabaseClient.from('nc_users').upsert(appState.users);
-        await supabaseClient.from('nc_santri').upsert(appState.santri);
-        await supabaseClient.from('nc_mapel').upsert(appState.mapel);
-        await supabaseClient.from('nc_nilai').upsert(appState.nilai);
-        await supabaseClient.from('nc_sikap_absensi').upsert(appState.sikapAbsensi);
+        const resUsers = await supabaseClient.from('nc_users').upsert(appState.users);
+        if (resUsers.error) throw resUsers.error;
+
+        const resSantri = await supabaseClient.from('nc_santri').upsert(appState.santri);
+        if (resSantri.error) throw resSantri.error;
+
+        const resMapel = await supabaseClient.from('nc_mapel').upsert(appState.mapel);
+        if (resMapel.error) throw resMapel.error;
+
+        const resNilai = await supabaseClient.from('nc_nilai').upsert(appState.nilai);
+        if (resNilai.error) throw resNilai.error;
+
+        const resSikap = await supabaseClient.from('nc_sikap_absensi').upsert(appState.sikapAbsensi);
+        if (resSikap.error) throw resSikap.error;
+
         showToast('Seluruh data lokal berhasil disinkronkan ke Supabase!');
     } catch (err) {
-        console.error(err);
-        showToast('Terjadi kesalahan saat sinkronisasi ke cloud.', 'error');
+        console.error('Supabase Sync Error:', err);
+        const detail = err?.message || JSON.stringify(err);
+        showToast(`Gagal sinkronisasi: ${detail}`, 'error');
     }
 }
 
@@ -1527,7 +1540,24 @@ function copySqlScript() {
     showToast('Skrip SQL berhasil disalin ke clipboard!');
 }
 
+// =========================================================================
+// 13. KONFIGURASI OTOMATIS SUPABASE (MASUKKAN URL & KEY DI BARIS 933-934)
+// =========================================================================
+// 13. KONFIGURASI OTOMATIS SUPABASE (TERHUBUNG OTOMATIS)
+// =========================================================================
+const SUPABASE_PROJECT_URL = 'https://dgiklkxvktunuawtvyys.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_cv_hzs_2_0Fag7ksAs9akQ_rgP-VxGW';
+
 window.onload = function() {
     runArabicNumberSimulator();
     refreshAllViews();
+
+    // Otomatis menghubungkan ke Supabase saat halaman dibuka
+    if (SUPABASE_PROJECT_URL && SUPABASE_ANON_KEY) {
+        const urlInput = document.getElementById('sb-url');
+        const keyInput = document.getElementById('sb-key');
+        if (urlInput) urlInput.value = SUPABASE_PROJECT_URL;
+        if (keyInput) keyInput.value = SUPABASE_ANON_KEY;
+        connectSupabase();
+    }
 };
