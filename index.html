@@ -16,15 +16,15 @@
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
-    <!-- Custom CSS -->
-    <link rel="stylesheet" href="style.css">
-
     <!-- html2canvas & jsPDF untuk Download PDF 1 Halaman F4 Portrait -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     
     <!-- Supabase JS Client -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <!-- Custom Stylesheet -->
+    <link rel="stylesheet" href="style.css">
 </head>
 <body class="text-slate-800 antialiased selection:bg-emerald-600 selection:text-white">
 
@@ -568,7 +568,6 @@
 
                         <!-- TABEL KEHADIRAN & AKHLAK SISWA (BILINGUAL) -->
                         <div class="grid grid-cols-2 gap-3 mb-4 text-[11px]">
-                            <!-- Tabel Ketidakhadiran -->
                             <table class="w-full border-collapse border border-slate-800">
                                 <thead>
                                     <tr class="bg-emerald-900 text-white">
@@ -599,7 +598,6 @@
                                 </tbody>
                             </table>
 
-                            <!-- Tabel Kelakuan / Akhlak Siswa -->
                             <table class="w-full border-collapse border border-slate-800">
                                 <thead>
                                     <tr class="bg-emerald-900 text-white">
@@ -682,7 +680,6 @@
                         </div>
 
                         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                            <!-- Upload Logo -->
                             <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex flex-col items-center text-center space-y-3">
                                 <p class="text-xs font-bold uppercase text-slate-600">Logo Madrasah / Pesantren</p>
                                 <div id="settings-logo-preview" class="w-24 h-24 rounded-full border-2 border-emerald-700 bg-white flex items-center justify-center overflow-hidden shadow-inner text-emerald-800">
@@ -697,7 +694,6 @@
                                 </div>
                             </div>
 
-                            <!-- Tahun Pelajaran, Semester & Tempat Cetak -->
                             <div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1">Tahun Pelajaran</label>
@@ -745,7 +741,6 @@
                             </div>
                         </div>
 
-                        <!-- Pengaturan Wali Kelas -->
                         <div class="pt-4 border-t border-slate-100">
                             <h4 class="text-sm font-bold text-slate-800 mb-3">Daftar Wali Kelas (MTs & MA)</h4>
                             <div id="walikelas-settings-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
@@ -798,12 +793,12 @@
                             <div class="space-y-3 pt-2">
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1">Supabase Project URL</label>
-                                    <input type="url" id="sb-url" placeholder="https://xyzcompany.supabase.co"
+                                    <input type="url" id="sb-url" value="https://dgiklkxvktunuawtvyys.supabase.co"
                                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-emerald-600 outline-none">
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1">Supabase Anon Public Key</label>
-                                    <input type="password" id="sb-key" placeholder="eyJhbGciOiJIUzI1NiIsIn..."
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Supabase Publishable / Anon Key</label>
+                                    <input type="password" id="sb-key" value="sb_publishable_cv_hzs_2_0Fag7ksAs9akQ_rgP-VxGW"
                                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-emerald-600 outline-none">
                                 </div>
                                 <div class="flex flex-wrap gap-2 pt-2">
@@ -824,14 +819,17 @@
                                     <i class="fas fa-copy mr-1"></i> Salin SQL
                                 </button>
                             </div>
-                            <textarea id="supabase-sql-script" readonly rows="11" class="w-full bg-slate-950 text-emerald-400 font-mono text-[11px] p-3.5 rounded-xl border border-slate-800 outline-none">CREATE TABLE IF NOT EXISTS nc_users (
+                            <textarea id="supabase-sql-script" readonly rows="13" class="w-full bg-slate-950 text-emerald-400 font-mono text-[11px] p-3.5 rounded-xl border border-slate-800 outline-none">CREATE TABLE IF NOT EXISTS nc_users (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   username TEXT UNIQUE NOT NULL,
   password TEXT NOT NULL,
   role TEXT NOT NULL,
-  assigned_mapel JSONB DEFAULT '[]'::jsonb
+  assigned_mapel JSONB DEFAULT '[]'::jsonb,
+  assigned_kelas TEXT DEFAULT ''
 );
+
+ALTER TABLE nc_users ADD COLUMN IF NOT EXISTS assigned_kelas TEXT DEFAULT '';
 
 CREATE TABLE IF NOT EXISTS nc_santri (
   nis TEXT PRIMARY KEY,
@@ -866,7 +864,13 @@ CREATE TABLE IF NOT EXISTS nc_sikap_absensi (
   akhlak TEXT DEFAULT 'A',
   kerajinan TEXT DEFAULT 'A',
   kebersihan TEXT DEFAULT 'A'
-);</textarea>
+);
+
+ALTER TABLE nc_users DISABLE ROW LEVEL SECURITY;
+ALTER TABLE nc_santri DISABLE ROW LEVEL SECURITY;
+ALTER TABLE nc_mapel DISABLE ROW LEVEL SECURITY;
+ALTER TABLE nc_nilai DISABLE ROW LEVEL SECURITY;
+ALTER TABLE nc_sikap_absensi DISABLE ROW LEVEL SECURITY;</textarea>
                         </div>
                     </div>
                 </section>
@@ -875,7 +879,7 @@ CREATE TABLE IF NOT EXISTS nc_sikap_absensi (
         </main>
     </div>
 
-    <!-- Custom JavaScript -->
+    <!-- Main JavaScript -->
     <script src="app.js"></script>
 </body>
 </html>
