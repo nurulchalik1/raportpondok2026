@@ -122,7 +122,7 @@ let appState = {
         }
     },
     users: [
-        { id: 'u1', name: 'Admin Pesantren Nurul Chalik', username: 'admin', password: '123', role: 'admin', assigned_mapel: ['ALL'], assigned_kelas: 'ALL' }
+        { id: 'u1', name: 'Admin Pesantren Nurul Chalik', username: 'admin', password: 'admin123', role: 'admin', assigned_mapel: ['ALL'], assigned_kelas: 'ALL' }
     ],
     santri: [
         { nis: '2026001', nama_id: 'Ahmad Fauzan Al-farisi', nama_ar: 'أحمد فوزان الفارسي', jenjang: 'MTs', kelas: '7 MTs A', wali_kelas_id: 'Ust. Muhammad Zaydan, Lc.', wali_kelas_ar: 'الأستاذ محمد زيدان' },
