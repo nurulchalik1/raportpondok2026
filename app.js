@@ -94,7 +94,7 @@ function translateKelasToArabic(kelas) {
 }
 
 // =========================================================================
-// 3. STATE DATA APLIKASI
+// 3. STATE DATA APLIKASI & PENYIMPANAN LOKAL (LOCALSTORAGE)
 // =========================================================================
 let supabaseClient = null;
 let isSupabaseConnected = false;
@@ -162,7 +162,6 @@ let appState = {
     ]
 };
 
-// Fungsi Helper LocalStorage
 function saveStateToLocalStorage() {
     try {
         localStorage.setItem('nurul_chalik_app_state', JSON.stringify(appState));
@@ -176,9 +175,15 @@ function loadStateFromLocalStorage() {
         const saved = localStorage.getItem('nurul_chalik_app_state');
         if (saved) {
             const parsed = JSON.parse(saved);
-            if (parsed && parsed.santri && parsed.mapel) {
-                appState = parsed;
+            if (parsed && Array.isArray(parsed.santri) && Array.isArray(parsed.mapel)) {
+                appState = {
+                    ...appState,
+                    ...parsed,
+                    settings: { ...appState.settings, ...(parsed.settings || {}) }
+                };
             }
+        } else {
+            saveStateToLocalStorage();
         }
     } catch (e) {
         console.error('Gagal memuat dari localStorage:', e);
@@ -214,6 +219,7 @@ function showToast(message, type = 'success') {
 function openModal(htmlContent) {
     const overlay = document.getElementById('modal-overlay');
     const content = document.getElementById('modal-content');
+    if (!overlay || !content) return;
     content.innerHTML = htmlContent;
     overlay.classList.remove('hidden');
     overlay.classList.add('flex');
@@ -221,6 +227,7 @@ function openModal(htmlContent) {
 
 function closeModal() {
     const overlay = document.getElementById('modal-overlay');
+    if (!overlay) return;
     overlay.classList.add('hidden');
     overlay.classList.remove('flex');
 }
@@ -229,8 +236,10 @@ function closeModal() {
 // 5. AUTENTIKASI & NAVIGASI ROLE
 // =========================================================================
 function quickLogin(username, password) {
-    document.getElementById('login-username').value = username;
-    document.getElementById('login-password').value = password;
+    const uEl = document.getElementById('login-username');
+    const pEl = document.getElementById('login-password');
+    if (uEl) uEl.value = username;
+    if (pEl) pEl.value = password;
     handleLogin(new Event('submit'));
 }
 
@@ -324,8 +333,10 @@ function switchTab(tabId) {
         users: 'Manajemen Akun Guru & Admin',
         supabase: 'Integrasi Database Supabase'
     };
-    document.getElementById('page-title').textContent = titles[tabId] || 'E-Raport';
-    document.getElementById('page-subtitle').textContent = `Tahun Pelajaran ${appState.settings.tahunPelajaran} • Semester ${appState.settings.semester}`;
+    const titleEl = document.getElementById('page-title');
+    const subtitleEl = document.getElementById('page-subtitle');
+    if (titleEl) titleEl.textContent = titles[tabId] || 'E-Raport';
+    if (subtitleEl) subtitleEl.textContent = `Tahun Pelajaran ${appState.settings.tahunPelajaran} • Semester ${appState.settings.semester}`;
 
     if (tabId === 'nilai') populateMapelDropdownForUser();
     if (tabId === 'sikap') renderSikapInputGrid();
@@ -347,14 +358,20 @@ function refreshAllViews() {
 }
 
 function updateDashboardStats() {
-    document.getElementById('stat-santri').textContent = appState.santri.length;
-    document.getElementById('stat-mapel').textContent = appState.mapel.length;
-    document.getElementById('stat-guru').textContent = appState.users.filter(u => u.role === 'guru').length;
-    document.getElementById('stat-nilai').textContent = appState.nilai.length;
+    const sEl = document.getElementById('stat-santri');
+    const mEl = document.getElementById('stat-mapel');
+    const gEl = document.getElementById('stat-guru');
+    const nEl = document.getElementById('stat-nilai');
+    if (sEl) sEl.textContent = appState.santri.length;
+    if (mEl) mEl.textContent = appState.mapel.length;
+    if (gEl) gEl.textContent = appState.users.filter(u => u.role === 'guru').length;
+    if (nEl) nEl.textContent = appState.nilai.length;
 }
 
 function runArabicNumberSimulator() {
-    const val = document.getElementById('sim-number').value;
+    const simInput = document.getElementById('sim-number');
+    if (!simInput) return;
+    const val = simInput.value;
     document.getElementById('sim-arabic-digits').textContent = toArabicDigits(val);
     document.getElementById('sim-arabic-words').textContent = numberToArabicWords(val);
 }
@@ -472,16 +489,16 @@ async function submitSingleSantri(e) {
 
     appState.santri.push(newS);
     saveStateToLocalStorage();
+
     if (isSupabaseConnected && supabaseClient) {
         const { error } = await supabaseClient.from('nc_santri').upsert(newS, { onConflict: 'nis' });
         if (error) {
-            showToast(`Gagal simpan santri ke cloud: ${error.message}`, 'error');
-            return;
+            showToast(`Tersimpan lokal, gagal ke cloud: ${error.message}`, 'error');
         }
     }
     closeModal();
     refreshAllViews();
-    showToast('Santri berhasil ditambahkan & tersimpan!');
+    showToast('Santri berhasil ditambahkan!');
 }
 
 function openBulkSantriModal() {
@@ -537,10 +554,7 @@ async function processBulkSantri() {
     saveStateToLocalStorage();
     if (isSupabaseConnected && supabaseClient && toUpsert.length > 0) {
         const { error } = await supabaseClient.from('nc_santri').upsert(toUpsert, { onConflict: 'nis' });
-        if (error) {
-            showToast(`Gagal impor ke cloud: ${error.message}`, 'error');
-            return;
-        }
+        if (error) showToast(`Gagal impor ke cloud: ${error.message}`, 'error');
     }
 
     closeModal();
@@ -551,6 +565,7 @@ async function processBulkSantri() {
 async function deleteSantri(nis) {
     appState.santri = appState.santri.filter(s => s.nis !== nis);
     appState.nilai = appState.nilai.filter(n => n.nis !== nis);
+    appState.sikapAbsensi = appState.sikapAbsensi.filter(x => x.nis !== nis);
     saveStateToLocalStorage();
     if (isSupabaseConnected && supabaseClient) {
         await supabaseClient.from('nc_santri').delete().eq('nis', nis);
@@ -641,10 +656,7 @@ async function submitMapel(e) {
     saveStateToLocalStorage();
     if (isSupabaseConnected && supabaseClient) {
         const { error } = await supabaseClient.from('nc_mapel').upsert(newM, { onConflict: 'kode' });
-        if (error) {
-            showToast(`Gagal simpan mapel ke cloud: ${error.message}`, 'error');
-            return;
-        }
+        if (error) showToast(`Gagal simpan mapel ke cloud: ${error.message}`, 'error');
     }
 
     closeModal();
@@ -761,14 +773,36 @@ async function saveGridGrades() {
     saveStateToLocalStorage();
     if (isSupabaseConnected && supabaseClient && toUpsert.length > 0) {
         const { error } = await supabaseClient.from('nc_nilai').upsert(toUpsert, { onConflict: 'id' });
-        if (error) {
-            showToast(`Gagal simpan nilai ke cloud: ${error.message}`, 'error');
-            return;
-        }
+        if (error) showToast(`Gagal simpan nilai ke cloud: ${error.message}`, 'error');
     }
 
     updateDashboardStats();
     showToast(`${toUpsert.length} nilai berhasil disimpan!`);
+}
+
+function openBulkNilaiModal() {
+    const allowed = getAllowedMapelForCurrentUser();
+    const mapelOpts = allowed.map(m => `<option value="${m.kode}">${m.kode} - ${m.nama_id}</option>`).join('');
+
+    openModal(`
+        <div class="flex justify-between items-center mb-4 pb-3 border-b">
+            <h3 class="font-bold text-lg text-slate-800"><i class="fas fa-file-excel text-amber-500 mr-2"></i>Input Nilai Massal</h3>
+            <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="space-y-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Mata Pelajaran</label>
+                <select id="bulk-nilai-mapel" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">${mapelOpts}</select>
+            </div>
+            <textarea id="bulk-nilai-text" rows="7" placeholder="2026001, 95&#10;2026002, 88"
+                class="w-full p-3.5 rounded-xl border border-slate-300 font-mono text-xs outline-none">2026001, 95
+2026002, 89</textarea>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold">Batal</button>
+                <button type="button" onclick="processBulkNilai()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">Simpan Nilai</button>
+            </div>
+        </div>
+    `);
 }
 
 async function processBulkNilai() {
@@ -800,10 +834,7 @@ async function processBulkNilai() {
     saveStateToLocalStorage();
     if (isSupabaseConnected && supabaseClient && toUpsert.length > 0) {
         const { error } = await supabaseClient.from('nc_nilai').upsert(toUpsert, { onConflict: 'id' });
-        if (error) {
-            showToast(`Gagal simpan nilai ke cloud: ${error.message}`, 'error');
-            return;
-        }
+        if (error) showToast(`Gagal simpan nilai ke cloud: ${error.message}`, 'error');
     }
 
     closeModal();
@@ -935,12 +966,291 @@ async function saveGridSikap() {
 
     saveStateToLocalStorage();
     if (isSupabaseConnected && supabaseClient && toUpsert.length > 0) {
-        await supabaseClient.from('nc_santri').upsert(appState.santri, { onConflict: 'nis' });
-        await supabaseClient.from('nc_sikap_absensi').upsert(toUpsert, { onConflict: 'nis' });
+        const { error } = await supabaseClient.from('nc_sikap_absensi').upsert(toUpsert, { onConflict: 'nis' });
+        if (error) showToast(`Gagal simpan akhlak ke cloud: ${error.message}`, 'error');
     }
 
     renderRaportPreview();
     showToast(`Data kehadiran & akhlak ${toUpsert.length} santri berhasil disimpan!`);
+}
+
+// =========================================================================
+// 10. PRATINJAU, CETAK & DOWNLOAD PDF RAPORT F4 PORTRAIT
+// =========================================================================
+function populateSantriRaportDropdown() {
+    const select = document.getElementById('raport-select-santri');
+    const filterJenjangEl = document.getElementById('raport-filter-jenjang');
+    if (!select) return;
+
+    let list = appState.santri;
+    if (currentUser && currentUser.role === 'walikelas' && currentUser.assigned_kelas) {
+        list = appState.santri.filter(s => s.kelas === currentUser.assigned_kelas);
+        if (filterJenjangEl) filterJenjangEl.disabled = true;
+    } else {
+        if (filterJenjangEl) filterJenjangEl.disabled = false;
+        const filterJenjang = filterJenjangEl?.value || 'ALL';
+        list = appState.santri.filter(s => {
+            if (filterJenjang === 'ALL') return true;
+            const j = s.jenjang || (s.kelas.includes('MA') ? 'MA' : 'MTs');
+            return j === filterJenjang;
+        });
+    }
+
+    if (list.length === 0) {
+        select.innerHTML = `<option value="">Tidak ada santri</option>`;
+        return;
+    }
+
+    select.innerHTML = list.map(s => `<option value="${s.nis}">[${s.jenjang || 'MTs'}] ${s.nis} - ${s.nama_id} (${s.kelas})</option>`).join('');
+    renderRaportPreview();
+}
+
+function renderRaportPreview() {
+    const selectEl = document.getElementById('raport-select-santri');
+    if (!selectEl) return;
+    const nis = selectEl.value;
+    const santri = appState.santri.find(s => s.nis === nis);
+    if (!santri) return;
+
+    const jenjang = santri.jenjang || (santri.kelas.includes('MA') ? 'MA' : 'MTs');
+    const set = appState.settings;
+
+    if (jenjang === 'MA') {
+        document.getElementById('rep-jenjang-title-id').textContent = 'MADRASAH ALIYAH (MA) NURUL CHALIK';
+        document.getElementById('rep-jenjang-title-ar').textContent = 'المدرسة العالية نور الخالق';
+        document.getElementById('rep-kepala-jabatan-id').textContent = 'Kepala Madrasah Aliyah (MA)';
+        document.getElementById('rep-kepala-nama-id').textContent = set.kepalaMaId;
+        document.getElementById('rep-kepala-nama-ar').textContent = set.kepalaMaAr;
+    } else {
+        document.getElementById('rep-jenjang-title-id').textContent = 'MADRASAH TSANAWIYAH (MTs) NURUL CHALIK';
+        document.getElementById('rep-jenjang-title-ar').textContent = 'المدرسة الثانوية نور الخالق';
+        document.getElementById('rep-kepala-jabatan-id').textContent = 'Kepala Madrasah Tsanawiyah (MTs)';
+        document.getElementById('rep-kepala-nama-id').textContent = set.kepalaMtsId;
+        document.getElementById('rep-kepala-nama-ar').textContent = set.kepalaMtsAr;
+    }
+
+    const logoContainer = document.getElementById('rep-logo-container');
+    if (set.logoDataUrl) {
+        logoContainer.innerHTML = `<img src="${set.logoDataUrl}" alt="Logo" class="w-full h-full object-contain p-1">`;
+    } else {
+        logoContainer.innerHTML = `<i class="fas fa-mosque text-3xl"></i>`;
+    }
+
+    const semAr = set.semester === 'Genap' ? 'الفصل الدراسي الثاني' : 'الفصل الدراسي الأول';
+    document.getElementById('rep-tapel-sem-id').textContent = `Tahun Pelajaran ${set.tahunPelajaran} • Semester ${set.semester}`;
+    document.getElementById('rep-tapel-sem-ar').textContent = `العام الدراسي ${toArabicDigits(set.tahunPelajaran)} م • ${semAr}`;
+
+    document.getElementById('rep-nama-id').textContent = santri.nama_id;
+    document.getElementById('rep-nis-id').textContent = santri.nis;
+    document.getElementById('rep-kelas-id').textContent = `${jenjang} / ${santri.kelas}`;
+
+    document.getElementById('rep-nama-ar').textContent = santri.nama_ar;
+    document.getElementById('rep-nis-ar').textContent = toArabicDigits(santri.nis);
+    document.getElementById('rep-kelas-ar').textContent = translateKelasToArabic(santri.kelas);
+
+    const waliKelasObj = set.waliKelasMap[santri.kelas] || { id: santri.wali_kelas_id, ar: santri.wali_kelas_ar };
+    const tanggalAr = document.getElementById('raport-date-ar')?.value.trim() || '١٠ رجب ١٤٤٨ هـ';
+    document.getElementById('rep-footer-place-date-ar').textContent = `${set.tempatAr}، ${tanggalAr}`;
+    document.getElementById('rep-footer-place-date-id').textContent = `${set.tempatId}, ${set.tanggalId}`;
+    document.getElementById('rep-walikelas-ar').textContent = waliKelasObj.ar || 'الأستاذ محمد زيدان';
+    document.getElementById('rep-walikelas-id').textContent = waliKelasObj.id || 'Ust. Muhammad Zaydan, Lc.';
+
+    const tbody = document.getElementById('rep-table-body');
+    let totalNilai = 0;
+    let countMapelDinilai = 0;
+
+    tbody.innerHTML = appState.mapel.map((m, idx) => {
+        const gradeObj = appState.nilai.find(n => n.nis === santri.nis && n.kode_mapel === m.kode);
+        const val = gradeObj ? parseFloat(gradeObj.nilai) : null;
+
+        if (val !== null) {
+            totalNilai += val;
+            countMapelDinilai++;
+        }
+
+        const valId = val !== null ? val : '-';
+        const valAr = val !== null ? toArabicDigits(val) : '-';
+        const wordsAr = val !== null ? numberToArabicWords(val) : 'لم يُقيَّم';
+        const pred = getPredikat(val);
+
+        return `
+            <tr>
+                <td class="border border-slate-800 p-1.5 text-center font-semibold">${idx + 1}</td>
+                <td class="border border-slate-800 p-1.5 font-semibold text-slate-900">${m.nama_id}</td>
+                <td class="border border-slate-800 p-1.5 text-center text-slate-600">${m.kkm}</td>
+                <td class="border border-slate-800 p-1.5 text-center font-bold text-xs text-slate-900">${valId}</td>
+
+                <td class="border border-slate-800 p-1.5 text-center font-arabic font-bold text-sm text-emerald-950">${valAr}</td>
+                <td class="border border-slate-800 p-1.5 text-right font-arabic font-bold text-xs text-slate-800">${wordsAr}</td>
+                <td class="border border-slate-800 p-1.5 text-center font-arabic font-bold text-xs">${pred.ar}</td>
+                <td class="border border-slate-800 p-1.5 text-right font-arabic font-bold text-sm text-slate-900">${m.nama_ar}</td>
+                <td class="border border-slate-800 p-1.5 text-center font-arabic font-bold">${toArabicDigits(idx + 1)}</td>
+            </tr>
+        `;
+    }).join('');
+
+    const avg = countMapelDinilai > 0 ? Math.round((totalNilai / countMapelDinilai) * 10) / 10 : 0;
+
+    document.getElementById('rep-total-id').textContent = totalNilai;
+    document.getElementById('rep-total-ar').textContent = toArabicDigits(totalNilai);
+    document.getElementById('rep-total-words').textContent = numberToArabicWords(totalNilai);
+
+    document.getElementById('rep-avg-id').textContent = avg;
+    document.getElementById('rep-avg-ar').textContent = toArabicDigits(avg);
+    document.getElementById('rep-avg-words').textContent = numberToArabicWords(avg);
+
+    const sikapRec = appState.sikapAbsensi.find(x => x.nis === santri.nis) || {
+        sakit: 0, izin: 0, alpa: 0, akhlak: 'A', kerajinan: 'A', kebersihan: 'A'
+    };
+
+    document.getElementById('rep-sakit-id').textContent = `${sikapRec.sakit} hari`;
+    document.getElementById('rep-sakit-ar').textContent = `${toArabicDigits(sikapRec.sakit)} يوم`;
+
+    document.getElementById('rep-izin-id').textContent = `${sikapRec.izin} hari`;
+    document.getElementById('rep-izin-ar').textContent = `${toArabicDigits(sikapRec.izin)} يوم`;
+
+    document.getElementById('rep-alpa-id').textContent = `${sikapRec.alpa} hari`;
+    document.getElementById('rep-alpa-ar').textContent = `${toArabicDigits(sikapRec.alpa)} يوم`;
+
+    const akhlakLbl = getHurufSikapLabel(sikapRec.akhlak);
+    const kerajinanLbl = getHurufSikapLabel(sikapRec.kerajinan);
+    const kebersihanLbl = getHurufSikapLabel(sikapRec.kebersihan);
+
+    document.getElementById('rep-akhlak-id').textContent = akhlakLbl.id;
+    document.getElementById('rep-akhlak-ar').textContent = akhlakLbl.ar;
+
+    document.getElementById('rep-kerajinan-id').textContent = kerajinanLbl.id;
+    document.getElementById('rep-kerajinan-ar').textContent = kerajinanLbl.ar;
+
+    document.getElementById('rep-kebersihan-id').textContent = kebersihanLbl.id;
+    document.getElementById('rep-kebersihan-ar').textContent = kebersihanLbl.ar;
+}
+
+function printRaportSheet() {
+    renderRaportPreview();
+    const element = document.getElementById('raport-printable-area');
+    if (!element) return;
+
+    const printWin = window.open('', '_blank', 'width=850,height=1150');
+    if (printWin) {
+        printWin.document.open();
+        printWin.document.write(`
+            <!DOCTYPE html>
+            <html lang="id">
+            <head>
+                <meta charset="UTF-8">
+                <title>Cetak Raport</title>
+                <script src="https://cdn.tailwindcss.com"><\/script>
+                <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+                <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+                <style>
+                    body { font-family: 'Inter', sans-serif; background: #fff; margin: 0; padding: 12px; }
+                    .font-arabic { font-family: 'Amiri', serif; direction: rtl; }
+                    @page { size: 215mm 330mm portrait; margin: 8mm; }
+                    @media print { body { padding: 0; } #print-root { border: 2px solid #064e3b !important; box-shadow: none !important; } }
+                </style>
+            </head>
+            <body>
+                <div id="print-root" class="bg-white p-5 rounded-xl border-2 border-emerald-900 max-w-[820px] mx-auto">
+                    ${element.innerHTML}
+                </div>
+                <script>setTimeout(() => { window.focus(); window.print(); }, 800);<\/script>
+            </body>
+            </html>
+        `);
+        printWin.document.close();
+    } else {
+        window.print();
+    }
+}
+
+async function downloadRaportPDF() {
+    renderRaportPreview();
+    const element = document.getElementById('raport-printable-area');
+    if (!element) return;
+
+    const btn = document.getElementById('btn-download-pdf');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> <span>Memproses...</span>`;
+    }
+
+    const nis = document.getElementById('raport-select-santri').value;
+    const santri = appState.santri.find(s => s.nis === nis);
+    const filename = santri ? `Raport_${santri.jenjang || 'MTs'}_${santri.nama_id.replace(/[^a-zA-Z0-9]/g, '_')}_F4.pdf` : 'Raport_F4.pdf';
+
+    showToast('Membuat file PDF utuh 1 halaman F4 Portrait...', 'info');
+
+    const wrapper = document.createElement('div');
+    wrapper.style.position = 'fixed';
+    wrapper.style.left = '-10000px';
+    wrapper.style.top = '0';
+    wrapper.style.width = '760px';
+    wrapper.style.background = '#ffffff';
+    wrapper.style.zIndex = '-9999';
+
+    const clone = element.cloneNode(true);
+    clone.style.width = '760px';
+    clone.style.maxWidth = '760px';
+    clone.style.margin = '0';
+    clone.style.padding = '16px';
+    clone.style.boxSizing = 'border-box';
+    clone.style.boxShadow = 'none';
+    wrapper.appendChild(clone);
+    document.body.appendChild(wrapper);
+
+    try {
+        await new Promise(resolve => setTimeout(resolve, 200));
+
+        const canvas = await html2canvas(clone, {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            width: 760,
+            windowWidth: 760,
+            scrollX: 0,
+            scrollY: 0
+        });
+
+        const imgData = canvas.toDataURL('image/jpeg', 0.98);
+        const jsPDFConstructor = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : window.jsPDF;
+        const pdf = new jsPDFConstructor({
+            unit: 'mm',
+            format: [215, 330],
+            orientation: 'portrait'
+        });
+
+        const pageWidth = 215;
+        const pageHeight = 330;
+        const margin = 8;
+        const maxW = pageWidth - (margin * 2);
+        const maxH = pageHeight - (margin * 2);
+
+        let renderW = maxW;
+        let renderH = (canvas.height * renderW) / canvas.width;
+
+        if (renderH > maxH) {
+            renderH = maxH;
+            renderW = (canvas.width * renderH) / canvas.height;
+        }
+
+        const offsetX = (pageWidth - renderW) / 2;
+        const offsetY = margin;
+
+        pdf.addImage(imgData, 'JPEG', offsetX, offsetY, renderW, renderH);
+        pdf.save(filename);
+
+        showToast(`Berhasil mengunduh ${filename} (1 Halaman Utuh)!`);
+    } catch (err) {
+        console.error(err);
+        showToast('Gagal menghasilkan PDF.', 'error');
+    } finally {
+        document.body.removeChild(wrapper);
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fas fa-file-pdf"></i> <span>Download PDF</span>`;
+        }
+    }
 }
 
 // =========================================================================
@@ -997,6 +1307,7 @@ function handleLogoUpload(event) {
     const reader = new FileReader();
     reader.onload = function(e) {
         appState.settings.logoDataUrl = e.target.result;
+        saveStateToLocalStorage();
         renderMadrasahSettingsForm();
         renderRaportPreview();
         showToast('Logo berhasil diunggah!');
@@ -1008,6 +1319,7 @@ function resetLogo() {
     appState.settings.logoDataUrl = '';
     const input = document.getElementById('upload-logo-input');
     if (input) input.value = '';
+    saveStateToLocalStorage();
     renderMadrasahSettingsForm();
     renderRaportPreview();
     showToast('Logo dikembalikan ke ikon bawaan.', 'info');
@@ -1191,19 +1503,8 @@ async function submitUser(e) {
     appState.users.push(newUser);
     saveStateToLocalStorage();
     if (isSupabaseConnected && supabaseClient) {
-        const { error } = await supabaseClient.from('nc_users').upsert({
-            id: newUser.id,
-            name: newUser.name,
-            username: newUser.username,
-            password: newUser.password,
-            role: newUser.role,
-            assigned_mapel: newUser.assigned_mapel,
-            assigned_kelas: newUser.assigned_kelas
-        }, { onConflict: 'id' });
-        if (error) {
-            showToast(`Gagal simpan akun ke cloud: ${error.message}`, 'error');
-            return;
-        }
+        const { error } = await supabaseClient.from('nc_users').upsert(newUser, { onConflict: 'id' });
+        if (error) showToast(`Gagal simpan akun ke cloud: ${error.message}`, 'error');
     }
 
     closeModal();
@@ -1225,11 +1526,18 @@ async function deleteUser(id) {
 // 13. KONEKSI & SINKRONISASI SUPABASE
 // =========================================================================
 async function connectSupabase() {
-    const url = document.getElementById('sb-url').value.trim();
-    const key = document.getElementById('sb-key').value.trim();
+    const urlInput = document.getElementById('sb-url');
+    const keyInput = document.getElementById('sb-key');
+    const url = (urlInput ? urlInput.value.trim() : '') || SUPABASE_PROJECT_URL;
+    const key = (keyInput ? keyInput.value.trim() : '') || SUPABASE_ANON_KEY;
 
     if (!url || !key) {
         showToast('Masukkan Project URL dan Anon Key Supabase!', 'error');
+        return;
+    }
+
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+        showToast('Library Supabase belum dimuat.', 'error');
         return;
     }
 
@@ -1239,40 +1547,53 @@ async function connectSupabase() {
         if (error) throw error;
 
         isSupabaseConnected = true;
-        document.getElementById('db-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
-        document.getElementById('db-label').textContent = 'Cloud Aktif';
-        document.getElementById('btn-sync-cloud').classList.remove('hidden');
+        const dotEl = document.getElementById('db-dot');
+        const lblEl = document.getElementById('db-label');
+        const syncBtn = document.getElementById('btn-sync-cloud');
+        if (dotEl) dotEl.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        if (lblEl) lblEl.textContent = 'Cloud Aktif';
+        if (syncBtn) syncBtn.classList.remove('hidden');
 
-        if (santriData && santriData.length > 0) {
+        // Jika tabel di Supabase masih kosong, unggah data lokal saat ini agar cloud sinkron
+        if (!santriData || santriData.length === 0) {
+            await syncAllToSupabase(true);
+        } else {
             appState.santri = santriData;
+
+            const { data: mapelData } = await supabaseClient.from('nc_mapel').select('*');
+            if (mapelData && mapelData.length > 0) appState.mapel = mapelData;
+
+            const { data: nilaiData } = await supabaseClient.from('nc_nilai').select('*');
+            if (nilaiData && nilaiData.length > 0) appState.nilai = nilaiData;
+
+            const { data: usersData } = await supabaseClient.from('nc_users').select('*');
+            if (usersData && usersData.length > 0) appState.users = usersData;
+
+            const { data: sikapData } = await supabaseClient.from('nc_sikap_absensi').select('*');
+            if (sikapData && sikapData.length > 0) appState.sikapAbsensi = sikapData;
         }
-        const { data: mapelData } = await supabaseClient.from('nc_mapel').select('*');
-        if (mapelData && mapelData.length > 0) appState.mapel = mapelData;
 
-        const { data: nilaiData } = await supabaseClient.from('nc_nilai').select('*');
-        if (nilaiData && nilaiData.length > 0) appState.nilai = nilaiData;
-
-        const { data: usersData } = await supabaseClient.from('nc_users').select('*');
-        if (usersData && usersData.length > 0) appState.users = usersData;
-
-        const { data: sikapData } = await supabaseClient.from('nc_sikap_absensi').select('*');
-        if (sikapData && sikapData.length > 0) appState.sikapAbsensi = sikapData;
-
+        saveStateToLocalStorage();
         refreshAllViews();
-        showToast('Terhubung ke Supabase & data berhasil dimuat!');
+        showToast('Terhubung ke Supabase & data sinkron!');
     } catch (err) {
         console.error('Supabase Connection Error:', err);
-        const detail = err?.message || err?.error_description || JSON.stringify(err);
-        showToast(`Gagal terhubung: ${detail}`, 'error');
+        isSupabaseConnected = false;
+        const dotEl = document.getElementById('db-dot');
+        const lblEl = document.getElementById('db-label');
+        if (dotEl) dotEl.className = 'w-2 h-2 rounded-full bg-rose-400';
+        if (lblEl) lblEl.textContent = 'Mode Lokal';
+        showToast(`Supabase offline (${err.message || 'Periksa tabel SQL'}). Data tetap aman di lokal.`, 'info');
     }
 }
 
-async function syncAllToSupabase() {
+async function syncAllToSupabase(silent = false) {
     if (!isSupabaseConnected || !supabaseClient) {
-        showToast('Hubungkan Supabase terlebih dahulu!', 'error');
+        if (!silent) showToast('Hubungkan Supabase terlebih dahulu!', 'error');
         return;
     }
     try {
+        if (!silent) showToast('Mengirim data ke Supabase...', 'info');
         const resUsers = await supabaseClient.from('nc_users').upsert(appState.users, { onConflict: 'id' });
         if (resUsers.error) throw resUsers.error;
 
@@ -1288,16 +1609,16 @@ async function syncAllToSupabase() {
         const resSikap = await supabaseClient.from('nc_sikap_absensi').upsert(appState.sikapAbsensi, { onConflict: 'nis' });
         if (resSikap.error) throw resSikap.error;
 
-        showToast('Seluruh data lokal berhasil disinkronkan ke Supabase!');
+        if (!silent) showToast('Seluruh data berhasil disinkronkan ke Supabase!');
     } catch (err) {
         console.error('Supabase Sync Error:', err);
-        const detail = err?.message || JSON.stringify(err);
-        showToast(`Gagal sinkronisasi: ${detail}`, 'error');
+        if (!silent) showToast(`Gagal sinkronisasi: ${err.message || err}`, 'error');
     }
 }
 
 function copySqlScript() {
     const textarea = document.getElementById('supabase-sql-script');
+    if (!textarea) return;
     textarea.select();
     document.execCommand('copy');
     showToast('Skrip SQL berhasil disalin ke clipboard!');
@@ -1311,11 +1632,12 @@ window.onload = function() {
     runArabicNumberSimulator();
     refreshAllViews();
 
+    const urlInput = document.getElementById('sb-url');
+    const keyInput = document.getElementById('sb-key');
+    if (urlInput) urlInput.value = SUPABASE_PROJECT_URL;
+    if (keyInput) keyInput.value = SUPABASE_ANON_KEY;
+
     if (SUPABASE_PROJECT_URL && SUPABASE_ANON_KEY) {
-        const urlInput = document.getElementById('sb-url');
-        const keyInput = document.getElementById('sb-key');
-        if (urlInput) urlInput.value = SUPABASE_PROJECT_URL;
-        if (keyInput) keyInput.value = SUPABASE_ANON_KEY;
         connectSupabase();
     }
 };
