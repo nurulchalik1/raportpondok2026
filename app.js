@@ -231,14 +231,6 @@ function closeModal() {
 // =========================================================================
 // 5. AUTENTIKASI & NAVIGASI ROLE
 // =========================================================================
-function quickLogin(username, password) {
-    const uEl = document.getElementById('login-username');
-    const pEl = document.getElementById('login-password');
-    if (uEl) uEl.value = username;
-    if (pEl) pEl.value = password;
-    handleLogin(new Event('submit'));
-}
-
 function handleLogin(e) {
     if (e) e.preventDefault();
     const userInp = document.getElementById('login-username').value.trim();
