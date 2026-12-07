@@ -122,11 +122,7 @@ let appState = {
         }
     },
     users: [
-        { id: 'u1', name: 'Admin Pesantren Nurul Chalik', username: 'admin', password: '123', role: 'admin', assigned_mapel: ['ALL'], assigned_kelas: 'ALL' },
-        { id: 'u2', name: 'Ustadz Muhammad Zaydan, Lc.', username: 'guru1', password: '123', role: 'guru', assigned_mapel: ['NHW', 'SRF', 'FQH'], assigned_kelas: '' },
-        { id: 'u3', name: 'Ustadzah Fatimah Az-Zahra, S.Pd.I', username: 'guru2', password: '123', role: 'guru', assigned_mapel: ['QRN', 'HDS', 'TRK'], assigned_kelas: '' },
-        { id: 'u4', name: 'Ust. Muhammad Zaydan (Wali 7 MTs A)', username: 'wali7a', password: '123', role: 'walikelas', assigned_mapel: [], assigned_kelas: '7 MTs A' },
-        { id: 'u5', name: 'Ust. Abdurrahman Wahid (Wali 10 MA A)', username: 'wali10a', password: '123', role: 'walikelas', assigned_mapel: [], assigned_kelas: '10 MA A' }
+        { id: 'u1', name: 'Admin Pesantren Nurul Chalik', username: 'admin', password: '123', role: 'admin', assigned_mapel: ['ALL'], assigned_kelas: 'ALL' }
     ],
     santri: [
         { nis: '2026001', nama_id: 'Ahmad Fauzan Al-farisi', nama_ar: 'أحمد فوزان الفارسي', jenjang: 'MTs', kelas: '7 MTs A', wali_kelas_id: 'Ust. Muhammad Zaydan, Lc.', wali_kelas_ar: 'الأستاذ محمد زيدان' },
